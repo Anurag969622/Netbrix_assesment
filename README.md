@@ -170,8 +170,15 @@ All **8 test suites (52 tests)** pass under `npx jest`:
 
 ---
 
-## Known Limitations & Next Steps
+## Known Limitations, Errors Fixed & Next Steps
 
+### Errors Encountered & How They Were Fixed
+- **TypeScript Jest globals (`TS2593` / `TS2304`):** After writing unit tests, `npx tsc --noEmit` failed on `describe`, `it`, and `expect` because `tsconfig.json` omitted Jest types. Fixed by adding `"types": ["jest"]` alongside `"strict": true`.
+- **Android picker & double-tap race:** During review, declarative `<DateTimePicker>` on Android risked re-opening on re-renders, and async `submitting` state did not guard same-frame double-taps. Switched Android to imperative `DateTimePickerAndroid.open` with unmount cleanup, added a synchronous `submittingRef` guard in `TimesheetForm`, and serialized AsyncStorage writes via `writeChainRef` in `useTimesheets`.
+- **`SectionList` `ListHeaderComponent` strict typing & multiline note height:** Tightened `EntryList`'s `listHeader` prop from `ReactElement | null` to `ReactElement | undefined` to satisfy `@react-native/virtualized-lists` types, and added `maxHeight: 160` to the multiline note input so long notes cannot push the form off-screen.
+- **Local Android APK build (`JDK 17` & disk space):** `./gradlew assembleRelease` initially failed because React Native's Gradle plugin enforces `jvmToolchain(17)` while only JDK 21 was installed, and a subsequent run failed with `No space left on device` (`1.1 GiB` free). Fixed by installing `openjdk@17`, freeing disk space (`16 GiB` free), clearing the partial plugin cache, and targeting `arm64-v8a`.
+
+### Known Limitations & Next Steps
 - **RN `SafeAreaView` deprecation warning:** Importing `SafeAreaView` from `'react-native'` (RN `0.88.2`) logs a framework deprecation warning recommending `react-native-safe-area-context`. Left as-is to honor the no-extra-libraries rule; installing `react-native-safe-area-context` (`SafeAreaProvider` + `SafeAreaView`) would eliminate this warning cleanly.
 - **Verification scope:** Verified via `npx tsc --noEmit`, 52 Jest unit/component tests (using AsyncStorage mock and `test-renderer`), iOS/Android Metro bundle export (`npx expo export`), and a signed `arm64-v8a` release APK build (`app-release.apk`). Physical device UI/restart QA is ready to run via Expo Go or the compiled APK.
 - **Next steps beyond assessment scope:**
@@ -181,11 +188,16 @@ All **8 test suites (52 tests)** pass under `npx jest`:
 
 ---
 
-## How I Used AI
+## AI Note
 
-- **Workflow:**
-  1. **Plan & align first:** Defined the data model, file layout, and edge-case assumptions (24h format, same-day shifts, Mon–Sun weeks, integer-minute storage) before writing application code.
-  2. **Incremental delivery:** Implemented and tested one vertical slice at a time — Expo scaffold → pure `src/lib` modules & unit tests → AsyncStorage & `useTimesheets` hook → `TimesheetForm` → `EntryList` → audit & bug fixes → delete/edit → APK & documentation.
-  3. **Audit & hardening:** Explicitly reviewed and fixed real edge cases: switching Android from declarative `<DateTimePicker>` to `DateTimePickerAndroid.open` to avoid re-open loops, adding a synchronous `submittingRef` double-tap guard + serialized AsyncStorage write queue, adding `maxHeight` on multiline notes, and verifying zero `VirtualizedList` nesting or React key errors via console spies.
-- **Where I reviewed / corrected AI output:**
-  - `<!-- TODO: Add specific examples where you reviewed, steered, or corrected the AI (for example: choosing native @react-native-community/datetimepicker over plain text inputs, testing the built APK on your Android phone, or reviewing edge cases). -->`
+I used **Google Antigravity** (AI coding agent) alongside **Jest**, **TypeScript (`tsc`)**, and **Expo/Gradle** checks.
+
+**Key prompts used:**
+1. *Plan first:* Specified Expo + strict TypeScript rules, pure `src/lib` modules, data model, and asked for a plan and assumptions before writing code.
+2. *Chunked implementation:* Built pure time/validation/week logic with tests, AsyncStorage persistence and `useTimesheets`, `TimesheetForm`, `EntryList`, and then confirmed delete and edit flows.
+3. *Review & hardening:* Requested a full checklist audit for midnight dates, keyboard overlap, Android/iOS pickers, double-tap submit races, and invalid breaks (`"abc"`, `"1.5"`).
+
+**What the AI got wrong & how it was fixed:**
+- In the initial plan, the AI proposed plain `TextInput` fields for date/time; I steered it to native `@react-native-community/datetimepicker` on both platforms.
+- After adding Jest tests, `npx tsc --noEmit` failed (`Cannot find name 'describe'`); we fixed `tsconfig.json` by adding `"types": ["jest"]`.
+- During the audit, declarative `<DateTimePicker>` on Android risked re-opening across re-renders; we replaced it with `DateTimePickerAndroid.open` and added a synchronous `submittingRef` double-tap guard.
